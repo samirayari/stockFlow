@@ -23,6 +23,16 @@ class ProductCreate(BaseModel):
     quantity: Quantity
 
 
+class Withdrawal(BaseModel):
+    """Request body for POST /products/{id}/withdraw.
+
+    Quantity must be a strictly positive integer (gt=0, strict). Zero,
+    negatives, floats and non-integers are rejected with a 422.
+    """
+
+    quantity: int = Field(gt=0, strict=True)
+
+
 class Product(BaseModel):
     """A product as returned by the API."""
 

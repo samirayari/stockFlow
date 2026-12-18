@@ -83,9 +83,11 @@ With the server running, open the **Swagger** documentation at <http://localhost
 | `GET`    | `/products`      | List the products                   | 200     |            |
 | `GET`    | `/products/{id}` | Read a product                      | 200     | 404, 422   |
 | `POST`   | `/products`      | Create a product                    | 201     | 422        |
+| `POST`   | `/products/{id}/withdraw` | Withdraw a quantity from the stock | 200 | 404, 409, 422 |
 | `DELETE` | `/products/{id}` | Delete a product (no response body) | 204     | 404, 422   |
 
 - `404`: the product does not exist;
+- `409`: not enough stock for the withdrawal (the quantity is unchanged);
 - `422`: the data sent is invalid (the `detail` field of the response explains why).
 
 A product looks like this:
@@ -136,6 +138,15 @@ curl -i http://localhost:8000/products/999
 curl -i -X POST http://localhost:8000/products \
   -H "Content-Type: application/json" \
   -d '{"name": "MacBook Pro", "quantity": -1}'
+```
+
+
+```bash
+# Withdraw 3 units from product 1 (stock 10 -> 7)
+curl -X POST http://localhost:8000/products/1/withdraw \
+  -H "Content-Type: application/json" \
+  -d '{"quantity": 3}'
+# {"id":1,"name":"MacBook Pro","quantity":7}
 ```
 
 ### Windows PowerShell

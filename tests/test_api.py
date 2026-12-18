@@ -151,3 +151,62 @@ def test_deleted_id_is_not_reused(client):
 
     second = create_product(client, "Mouse")
     assert second["id"] == 2
+
+
+
+# --- Withdraw ----------------------------------------------------------------
+
+
+def withdraw(client, product_id, body):
+    return client.post(f"/products/{product_id}/withdraw", json=body)
+
+
+def test_withdraw_updates_quantity(client):
+    created = create_product(client, quantity=10)
+
+    response = withdraw(client, created["id"], {"quantity": 3})
+    assert response.status_code == 200
+    assert response.json() == {**created, "quantity": 7}
+
+    # A later GET confirms the new quantity.
+    assert client.get(f"/products/{created['id']}").json()["quantity"] == 7
+
+
+def test_withdraw_whole_stock(client):
+    created = create_product(client, quantity=10)
+
+    response = withdraw(client, created["id"], {"quantity": 10})
+    assert response.status_code == 200
+    assert response.json()["quantity"] == 0
+
+
+def test_withdraw_more_than_stock_returns_409(client):
+    created = create_product(client, quantity=10)
+
+    response = withdraw(client, created["id"], {"quantity": 11})
+    assert response.status_code == 409
+    assert client.get(f"/products/{created['id']}").json()["quantity"] == 10
+
+
+def test_withdraw_unknown_product_returns_404(client):
+    response = withdraw(client, 999, {"quantity": 3})
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Product 999 not found"}
+
+
+@pytest.mark.parametrize("body", [{}, {"quantity": 0}, {"quantity": -1}, {"quantity": 1.5},
+                                  {"quantity": "3"}, {"quantity": True}, {"quantity": None}])
+def test_withdraw_rejects_invalid_quantity(client, body):
+    created = create_product(client, quantity=10)
+
+    response = withdraw(client, created["id"], body)
+    assert response.status_code == 422
+    assert client.get(f"/products/{created['id']}").json()["quantity"] == 10
+
+
+def test_withdraw_does_not_change_other_products(client):
+    first = create_product(client, "Keyboard", 10)
+    second = create_product(client, "Mouse", 5)
+
+    withdraw(client, first["id"], {"quantity": 4})
+    assert client.get(f"/products/{second['id']}").json() == second

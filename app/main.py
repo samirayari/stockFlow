@@ -4,8 +4,14 @@ import os
 
 from fastapi import FastAPI, HTTPException, Response, status
 
-from app.models import HealthResponse, Product, ProductCreate, VersionResponse
-from app.store import store
+from app.models import (
+    HealthResponse,
+    Product,
+    ProductCreate,
+    VersionResponse,
+    Withdrawal,
+)
+from app.store import InsufficientStockError, store
 
 # Configuration read from environment variables, with default values.
 APP_NAME = os.getenv("APP_NAME", "StockFlow")
@@ -56,6 +62,24 @@ def get_product(product_id: int):
 )
 def create_product(payload: ProductCreate):
     return store.create(payload.name, payload.quantity)
+
+
+@app.post(
+    "/products/{product_id}/withdraw",
+    response_model=Product,
+    tags=["products"],
+)
+def withdraw_product(product_id: int, payload: Withdrawal):
+    try:
+        product = store.withdraw(product_id, payload.quantity)
+    except InsufficientStockError:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Insufficient stock for product {product_id}",
+        ) from None
+    if product is None:
+        raise _not_found(product_id)
+    return product
 
 
 @app.delete(
